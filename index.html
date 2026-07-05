@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>番茄钟 · Pomodoro Timer</title>
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #f8f9fa;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #2d3436;
+    }
+
+    .container {
+      background: #ffffff;
+      border-radius: 24px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.06);
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      transition: box-shadow 0.3s ease;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      margin-bottom: 4px;
+      color: #1a1a1a;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #999;
+      margin-bottom: 32px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Timer Circle */
+    .timer-circle {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      margin: 0 auto 28px;
+    }
+
+    .timer-circle svg {
+      transform: rotate(-90deg);
+      width: 240px;
+      height: 240px;
+    }
+
+    .timer-circle .bg-circle {
+      fill: none;
+      stroke: #f0f0f0;
+      stroke-width: 4;
+    }
+
+    .timer-circle .progress-circle {
+      fill: none;
+      stroke: #4a90d9;
+      stroke-width: 4;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.5s ease, stroke 0.4s ease;
+    }
+
+    .timer-circle .progress-circle.break-mode {
+      stroke: #56b47a;
+    }
+
+    .timer-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .timer-display .time {
+      font-size: 52px;
+      font-weight: 300;
+      letter-spacing: 4px;
+      color: #1a1a1a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timer-display .status-label {
+      font-size: 13px;
+      color: #aaa;
+      margin-top: 6px;
+      letter-spacing: 1px;
+      transition: color 0.3s ease;
+    }
+
+    .timer-display .status-label.break-label {
+      color: #56b47a;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 50px;
+      padding: 12px 32px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      outline: none;
+      letter-spacing: 0.3px;
+    }
+
+    .btn:focus-visible {
+      box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.3);
+    }
+
+    .btn-primary {
+      background: #4a90d9;
+      color: #fff;
+      min-width: 120px;
+    }
+
+    .btn-primary:hover {
+      background: #3a7bc8;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(74, 144, 217, 0.3);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary.is-paused {
+      background: #f0f0f0;
+      color: #555;
+    }
+
+    .btn-primary.is-paused:hover {
+      background: #e5e5e5;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: #f5f5f5;
+      color: #666;
+      min-width: 80px;
+    }
+
+    .btn-secondary:hover {
+      background: #ebebeb;
+    }
+
+    /* Settings */
+    .settings {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      padding-top: 24px;
+      border-top: 1px solid #f0f0f0;
+    }
+
+    .setting-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .setting-group label {
+      font-size: 12px;
+      color: #aaa;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .setting-group input {
+      width: 72px;
+      padding: 8px 10px;
+      border: 1px solid #e8e8e8;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 500;
+      text-align: center;
+      color: #333;
+      background: #fafafa;
+      transition: border-color 0.2s ease, background 0.2s ease;
+      outline: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .setting-group input:focus {
+      border-color: #4a90d9;
+      background: #fff;
+    }
+
+    .setting-group input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .setting-group input::-webkit-inner-spin-button,
+    .setting-group input::-webkit-outer-spin-button {
+      opacity: 1;
+    }
+
+    .setting-unit {
+      font-size: 12px;
+      color: #bbb;
+      margin-top: 2px;
+    }
+
+    /* Session Counter */
+    .session-counter {
+      font-size: 13px;
+      color: #ccc;
+      margin-top: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    .session-counter span {
+      color: #4a90d9;
+      font-weight: 500;
+    }
+
+    /* Notification */
+    .notification-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .notification-overlay.active {
+      display: flex;
+    }
+
+    .notification-box {
+      background: #fff;
+      border-radius: 20px;
+      padding: 40px 36px 32px;
+      max-width: 360px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+      animation: notifyIn 0.3s ease;
+    }
+
+    @keyframes notifyIn {
+      from {
+        opacity: 0;
+        transform: scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .notification-box .icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+
+    .notification-box h2 {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #1a1a1a;
+    }
+
+    .notification-box p {
+      font-size: 14px;
+      color: #888;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    .notification-box .btn {
+      background: #4a90d9;
+      color: #fff;
+    }
+
+    .notification-box .btn:hover {
+      background: #3a7bc8;
+    }
+
+    .notification-box .btn.break-btn {
+      background: #56b47a;
+    }
+
+    .notification-box .btn.break-btn:hover {
+      background: #469e68;
+    }
+
+    /* Responsive */
+    @media (max-width: 480px) {
+      .container {
+        padding: 32px 24px;
+        border-radius: 16px;
+        margin: 16px;
+      }
+
+      .timer-circle {
+        width: 200px;
+        height: 200px;
+      }
+
+      .timer-circle svg {
+        width: 200px;
+        height: 200px;
+      }
+
+      .timer-display .time {
+        font-size: 42px;
+      }
+
+      .settings {
+        gap: 16px;
+      }
+
+      .btn {
+        padding: 10px 24px;
+        font-size: 14px;
+      }
+
+      .btn-primary {
+        min-width: 100px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>番茄钟</h1>
+    <p class="subtitle">POMODORO TIMER</p>
+
+    <div class="timer-circle">
+      <svg viewBox="0 0 120 120">
+        <circle class="bg-circle" cx="60" cy="60" r="54"/>
+        <circle class="progress-circle" id="progress" cx="60" cy="60" r="54"
+          stroke-dasharray="339.292" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-display">
+        <div class="time" id="display">25:00</div>
+        <div class="status-label" id="statusLabel">专注</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-primary" id="startPauseBtn">开始</button>
+      <button class="btn btn-secondary" id="resetBtn">重置</button>
+    </div>
+
+    <div class="settings">
+      <div class="setting-group">
+        <label for="focusTime">专注</label>
+        <input type="number" id="focusTime" min="1" max="120" value="25">
+        <span class="setting-unit">分钟</span>
+      </div>
+      <div class="setting-group">
+        <label for="breakTime">休息</label>
+        <input type="number" id="breakTime" min="1" max="120" value="5">
+        <span class="setting-unit">分钟</span>
+      </div>
+    </div>
+
+    <div class="session-counter">
+      完成 <span id="sessionCount">0</span> 个番茄
+    </div>
+  </div>
+
+  <!-- Notification Overlay -->
+  <div class="notification-overlay" id="notification">
+    <div class="notification-box">
+      <div class="icon" id="notifyIcon">&#x23F0;</div>
+      <h2 id="notifyTitle">时间到!</h2>
+      <p id="notifyMessage">专注时间已结束，该休息一下了。</p>
+      <button class="btn" id="notifyBtn">开始休息</button>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      // DOM elements
+      const display = document.getElementById('display');
+      const statusLabel = document.getElementById('statusLabel');
+      const progressCircle = document.getElementById('progress');
+      const startPauseBtn = document.getElementById('startPauseBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const focusInput = document.getElementById('focusTime');
+      const breakInput = document.getElementById('breakTime');
+      const sessionCountEl = document.getElementById('sessionCount');
+      const notification = document.getElementById('notification');
+      const notifyIcon = document.getElementById('notifyIcon');
+      const notifyTitle = document.getElementById('notifyTitle');
+      const notifyMessage = document.getElementById('notifyMessage');
+      const notifyBtn = document.getElementById('notifyBtn');
+
+      // Constants
+      const CIRCUMFERENCE = 2 * Math.PI * 54; // ~339.292
+
+      // State
+      let state = {
+        mode: 'focus',            // 'focus' | 'break'
+        timeLeft: 25 * 60,        // seconds
+        totalTime: 25 * 60,       // seconds
+        isRunning: false,
+        sessionCount: 0,
+        timerId: null,
+        focusMinutes: 25,
+        breakMinutes: 5,
+      };
+
+      // ---- Utility ----
+      function formatTime(seconds) {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function getTotalTimeForMode(mode) {
+        return mode === 'focus' ? state.focusMinutes * 60 : state.breakMinutes * 60;
+      }
+
+      // ---- Render ----
+      function render() {
+        display.textContent = formatTime(state.timeLeft);
+        statusLabel.textContent = state.mode === 'focus' ? '专注' : '休息';
+
+        // Progress circle
+        const offset = CIRCUMFERENCE * (1 - state.timeLeft / state.totalTime);
+        progressCircle.style.strokeDashoffset = offset;
+
+        // Mode styling
+        if (state.mode === 'break') {
+          progressCircle.classList.add('break-mode');
+          statusLabel.classList.add('break-label');
+        } else {
+          progressCircle.classList.remove('break-mode');
+          statusLabel.classList.remove('break-label');
+        }
+
+        // Start/Pause button text
+        if (state.isRunning) {
+          startPauseBtn.textContent = '暂停';
+          startPauseBtn.classList.remove('is-paused');
+        } else {
+          startPauseBtn.textContent = '开始';
+          startPauseBtn.classList.add('is-paused');
+        }
+
+        sessionCountEl.textContent = state.sessionCount;
+
+        // Enable/disable inputs
+        focusInput.disabled = state.isRunning;
+        breakInput.disabled = state.isRunning;
+      }
+
+      // ---- Timer Logic ----
+      function tick() {
+        state.timeLeft -= 1;
+        render();
+
+        if (state.timeLeft <= 0) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+          state.isRunning = false;
+          render();
+          showNotification();
+        }
+      }
+
+      function startTimer() {
+        if (state.timerId) return;
+        // Re-read settings from inputs when starting fresh from idle
+        if (!state.isRunning && state.timeLeft === state.totalTime) {
+          readSettings();
+        }
+        state.isRunning = true;
+        state.timerId = setInterval(tick, 1000);
+        render();
+      }
+
+      function pauseTimer() {
+        if (state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
+        state.isRunning = false;
+        render();
+      }
+
+      function toggleTimer() {
+        if (state.isRunning) {
+          pauseTimer();
+        } else {
+          startTimer();
+        }
+      }
+
+      function resetTimer() {
+        pauseTimer();
+        readSettings();
+        state.mode = 'focus';
+        state.totalTime = getTotalTimeForMode('focus');
+        state.timeLeft = state.totalTime;
+        render();
+      }
+
+      function readSettings() {
+        const f = parseInt(focusInput.value, 10);
+        const b = parseInt(breakInput.value, 10);
+        if (!isNaN(f) && f > 0) state.focusMinutes = f;
+        if (!isNaN(b) && b > 0) state.breakMinutes = b;
+        // Reset input display to sanitized values
+        focusInput.value = state.focusMinutes;
+        breakInput.value = state.breakMinutes;
+      }
+
+      // ---- Notification ----
+      function showNotification() {
+        if (state.mode === 'focus') {
+          // Focus just ended -> prompt break
+          notifyIcon.innerHTML = '&#x2705;';
+          notifyTitle.textContent = '专注完成!';
+          notifyMessage.textContent = `太棒了！专注 ${state.focusMinutes} 分钟已完成，休息一下吧。`;
+          notifyBtn.textContent = '开始休息';
+          notifyBtn.className = 'btn break-btn';
+          notifyBtn.onclick = function startBreak() {
+            hideNotification();
+            state.mode = 'break';
+            state.totalTime = getTotalTimeForMode('break');
+            state.timeLeft = state.totalTime;
+            state.sessionCount += 1;
+            render();
+            startTimer();
+          };
+        } else {
+          // Break just ended -> prompt focus
+          notifyIcon.innerHTML = '&#x1F4CB;';
+          notifyTitle.textContent = '休息结束!';
+          notifyMessage.textContent = `休息 ${state.breakMinutes} 分钟已到，开始新的专注吧。`;
+          notifyBtn.textContent = '开始专注';
+          notifyBtn.className = 'btn';
+          notifyBtn.onclick = function startFocus() {
+            hideNotification();
+            state.mode = 'focus';
+            state.totalTime = getTotalTimeForMode('focus');
+            state.timeLeft = state.totalTime;
+            render();
+            startTimer();
+          };
+        }
+        notification.classList.add('active');
+      }
+
+      function hideNotification() {
+        notification.classList.remove('active');
+      }
+
+      // ---- Notification sound via Web Audio API ----
+      function playBeep() {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.value = 800;
+          osc.type = 'sine';
+          gain.gain.setValueAtTime(0.5, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.8);
+        } catch(e) { /* silent fallback */ }
+      }
+
+      // ---- Event Handlers ----
+      startPauseBtn.addEventListener('click', toggleTimer);
+      resetBtn.addEventListener('click', resetTimer);
+
+      // Validate settings inputs
+      focusInput.addEventListener('change', function() {
+        let val = parseInt(this.value, 10);
+        if (isNaN(val) || val < 1) val = 1;
+        if (val > 120) val = 120;
+        this.value = val;
+        if (!state.isRunning && state.mode === 'focus') {
+          state.focusMinutes = val;
+          state.totalTime = val * 60;
+          state.timeLeft = state.totalTime;
+          render();
+        } else {
+          state.focusMinutes = val;
+        }
+      });
+
+      breakInput.addEventListener('change', function() {
+        let val = parseInt(this.value, 10);
+        if (isNaN(val) || val < 1) val = 1;
+        if (val > 120) val = 120;
+        this.value = val;
+        if (!state.isRunning && state.mode === 'break') {
+          state.breakMinutes = val;
+          state.totalTime = val * 60;
+          state.timeLeft = state.totalTime;
+          render();
+        } else {
+          state.breakMinutes = val;
+        }
+      });
+
+      // Click on overlay background to close notification
+      notification.addEventListener('click', function(e) {
+        if (e.target === notification) {
+          hideNotification();
+          // Reset to focus mode if dismissed
+          if (state.mode === 'focus') {
+            state.mode = 'break';
+            state.totalTime = getTotalTimeForMode('break');
+            state.timeLeft = state.totalTime;
+            state.sessionCount += 1;
+          } else {
+            state.mode = 'focus';
+            state.totalTime = getTotalTimeForMode('focus');
+            state.timeLeft = state.totalTime;
+          }
+          render();
+        }
+      });
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', function(e) {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.key === ' ' || e.key === 'Space') {
+          e.preventDefault();
+          toggleTimer();
+        }
+        if (e.key === 'r' || e.key === 'R') {
+          resetTimer();
+        }
+      });
+
+      // ---- Initialize ----
+      state.totalTime = getTotalTimeForMode('focus');
+      state.timeLeft = state.totalTime;
+      render();
+    })();
+  </script>
+
+</body>
+</html>
